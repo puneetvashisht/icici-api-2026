@@ -1,0 +1,880 @@
+{
+  "info": {
+    "_postman_id": "9f2a3e10-1b2c-4d5e-8a9b-111222333444",
+    "name": "ICICI Microservices & API Training (Full Suite)",
+    "description": "Complete Postman collection covering Basic Banking Express API (:3001), Polyglot Gateway & Discovery (:8000/:8761), AuthN/AuthZ Suite (:3004), Crypto API (:3002), and mTLS + Signed Requests (:8443).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Basic Banking Express API (:3001)",
+      "item": [
+        {
+          "name": "1.1 Health Check (Liveness)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Service is UP on Express', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('UP');",
+                  "    pm.expect(json.framework).to.eql('Express');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          }
+        },
+        {
+          "name": "1.2 Readiness Probe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Readiness probe returns ready: true', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().ready).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health/ready",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health", "ready"]
+            }
+          }
+        },
+        {
+          "name": "1.3 Basic Auth Check (Valid)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Authenticated successfully with Basic Auth', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().authenticated).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "{{basicUser}}", "type": "string" },
+                { "key": "password", "value": "{{basicPass}}", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth-check",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth-check"]
+            }
+          }
+        },
+        {
+          "name": "1.4 List Accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 and accounts array returned', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().accounts).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "accounts"]
+            }
+          }
+        },
+        {
+          "name": "1.5 Create Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Account created with 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const acc = pm.response.json().account;",
+                  "    pm.expect(acc).to.have.property('id');",
+                  "    pm.environment.set('createdAccountId', acc.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holderName\": \"Postman Learner\",\n  \"accountType\": \"SAVINGS\",\n  \"initialDeposit\": 25000,\n  \"currency\": \"INR\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "accounts"]
+            }
+          }
+        },
+        {
+          "name": "1.6 Get Created Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Fetches created account by ID', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().account.id).to.eql(pm.environment.get('createdAccountId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{createdAccountId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "accounts", "{{createdAccountId}}"]
+            }
+          }
+        },
+        {
+          "name": "1.7 Transfer Funds (Idempotent Create)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const key = pm.variables.replaceIn('{{$guid}}');",
+                  "pm.environment.set('lastIdemKey', key);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Transfer completed with 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.status).to.eql('COMPLETED');",
+                  "    pm.expect(res.idempotentReplay).to.eql(false);",
+                  "    pm.environment.set('lastTxId', res.transactionId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{lastIdemKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"ACC-1001\",\n  \"toAccountId\": \"ACC-1002\",\n  \"amount\": 1500,\n  \"currency\": \"INR\",\n  \"remarks\": \"Postman automated transfer test\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transfers"]
+            }
+          }
+        },
+        {
+          "name": "1.8 Replay Same Transfer (Idempotent 200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Idempotent replay returns 200 with same transactionId', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.idempotentReplay).to.eql(true);",
+                  "    pm.expect(res.transactionId).to.eql(pm.environment.get('lastTxId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{lastIdemKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"ACC-1001\",\n  \"toAccountId\": \"ACC-1002\",\n  \"amount\": 1500,\n  \"currency\": \"INR\",\n  \"remarks\": \"Postman automated transfer test\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transfers"]
+            }
+          }
+        },
+        {
+          "name": "1.9 Negative Test - Insufficient Balance (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 422 INSUFFICIENT_FUNDS', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().code).to.eql('INSUFFICIENT_FUNDS');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"ACC-1003\",\n  \"toAccountId\": \"ACC-1001\",\n  \"amount\": 500000,\n  \"currency\": \"INR\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "transfers"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Polyglot Microservices & Gateway (:8000 / :8761)",
+      "item": [
+        {
+          "name": "2.1 Inspect Eureka Registry",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Registry shows registered services', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().applications).to.have.property('ACCOUNT-SERVICE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{registryUrl}}/eureka/apps",
+              "host": ["{{registryUrl}}"],
+              "path": ["eureka", "apps"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Fetch Cloud Config (payment-service prod)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns centralized Cloud Config properties', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().propertySources[0].source.maxTransferLimit).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{registryUrl}}/config/payment-service/prod",
+              "host": ["{{registryUrl}}"],
+              "path": ["config", "payment-service", "prod"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Gateway -> Account Service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Gateway routes to ACCOUNT-SERVICE', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('X-Gateway-Target')).to.include('ACCOUNT-SERVICE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/accounts/ACC-1001",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["accounts", "ACC-1001"]
+            }
+          }
+        },
+        {
+          "name": "2.4 Gateway -> Payment Service -> Account Service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Payment settled via Service Discovery', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().paymentStatus).to.eql('SETTLED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccountId\": \"ACC-1001\",\n  \"toAccountId\": \"ACC-1002\",\n  \"amount\": 2500\n}"
+            },
+            "url": {
+              "raw": "{{gatewayUrl}}/payments",
+              "host": ["{{gatewayUrl}}"],
+              "path": ["payments"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. AuthN & AuthZ Suite (:3004)",
+      "item": [
+        {
+          "name": "3.1 BOLA / IDOR Blocked (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Aarav cannot read Priya account 102', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().code).to.eql('FORBIDDEN');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Demo-Credential", "value": "aarav-token" }],
+            "url": {
+              "raw": "{{authUrl}}/sec/accounts/102",
+              "host": ["{{authUrl}}"],
+              "path": ["sec", "accounts", "102"]
+            }
+          }
+        },
+        {
+          "name": "3.2 Mass Assignment Blocked (Balance Ignored)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Allows nickname update but ignores injected balance', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json().data;",
+                  "    pm.expect(d.nickname).to.eql('Primary Salary');",
+                  "    pm.expect(d.balance).to.eql(50000);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Demo-Credential", "value": "aarav-token" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Primary Salary\",\n  \"balance\": 9999999\n}"
+            },
+            "url": {
+              "raw": "{{authUrl}}/sec/accounts/101",
+              "host": ["{{authUrl}}"],
+              "path": ["sec", "accounts", "101"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Issue Scoped API Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('API Key issued and stored hashed', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const res = pm.response.json();",
+                  "    pm.environment.set('issuedApiKey', res.rawKey);",
+                  "    pm.environment.set('issuedKeyId', res.keyId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientName\": \"Postman-Partner-App\",\n  \"scopes\": [\"accounts:read\"]\n}"
+            },
+            "url": {
+              "raw": "{{authUrl}}/auth/keys",
+              "host": ["{{authUrl}}"],
+              "path": ["auth", "keys"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Partner API with X-API-Key Header",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Allowed with accounts:read scope', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-API-Key", "value": "{{issuedApiKey}}" }],
+            "url": {
+              "raw": "{{authUrl}}/auth/partner/accounts",
+              "host": ["{{authUrl}}"],
+              "path": ["auth", "partner", "accounts"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Negative: API Key in Query String Rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejects insecure query-string API key', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('INSECURE_KEY_TRANSPORT');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/auth/partner/accounts?apiKey={{issuedApiKey}}",
+              "host": ["{{authUrl}}"],
+              "path": ["auth", "partner", "accounts"],
+              "query": [{ "key": "apiKey", "value": "{{issuedApiKey}}" }]
+            }
+          }
+        },
+        {
+          "name": "3.6 JWT Login (Sets Bearer Token & Refresh Cookie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Issues accessToken JWT', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.environment.set('jwtAccessToken', pm.response.json().accessToken);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"aarav\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{authUrl}}/auth/jwt/login",
+              "host": ["{{authUrl}}"],
+              "path": ["auth", "jwt", "login"]
+            }
+          }
+        },
+        {
+          "name": "3.7 JWT Protected Profile (/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Verified Bearer JWT', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().user.username).to.eql('aarav');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{jwtAccessToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/auth/jwt/me",
+              "host": ["{{authUrl}}"],
+              "path": ["auth", "jwt", "me"]
+            }
+          }
+        },
+        {
+          "name": "3.8 OAuth 2.0 Client Credentials Flow",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Issued M2M OAuth2 access_token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.environment.set('oauthClientToken', pm.response.json().access_token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"client_credentials\",\n  \"client_id\": \"erp-m2m-service\",\n  \"client_secret\": \"erp-secret-key\",\n  \"scope\": \"accounts:read\"\n}"
+            },
+            "url": {
+              "raw": "{{authUrl}}/oauth/token",
+              "host": ["{{authUrl}}"],
+              "path": ["oauth", "token"]
+            }
+          }
+        },
+        {
+          "name": "3.9 OAuth 2.0 Authorize (PKCE S256)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const verifier = 'pkce-verifier-' + pm.variables.replaceIn('{{$guid}}') + '-icici-2026';",
+                  "const hash = CryptoJS.SHA256(verifier);",
+                  "const challenge = CryptoJS.enc.Base64.stringify(hash).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+                  "pm.environment.set('pkceVerifier', verifier);",
+                  "pm.environment.set('pkceChallenge', challenge);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Authorization code returned', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.environment.set('oauthAuthCode', pm.response.json().code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/oauth/authorize?response_type=code&client_id=fintech-aggregator-01&redirect_uri=http://localhost:3000/callback&scope=accounts:read&state=csrf123&code_challenge={{pkceChallenge}}&code_challenge_method=S256",
+              "host": ["{{authUrl}}"],
+              "path": ["oauth", "authorize"],
+              "query": [
+                { "key": "response_type", "value": "code" },
+                { "key": "client_id", "value": "fintech-aggregator-01" },
+                { "key": "redirect_uri", "value": "http://localhost:3000/callback" },
+                { "key": "scope", "value": "accounts:read" },
+                { "key": "state", "value": "csrf123" },
+                { "key": "code_challenge", "value": "{{pkceChallenge}}" },
+                { "key": "code_challenge_method", "value": "S256" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.10 OAuth 2.0 Token Exchange (PKCE Verifier)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('PKCE code exchanged for access_token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.environment.set('oauthUserToken', pm.response.json().access_token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grant_type\": \"authorization_code\",\n  \"client_id\": \"fintech-aggregator-01\",\n  \"client_secret\": \"super-secret-aggregator\",\n  \"code\": \"{{oauthAuthCode}}\",\n  \"redirect_uri\": \"http://localhost:3000/callback\",\n  \"code_verifier\": \"{{pkceVerifier}}\"\n}"
+            },
+            "url": {
+              "raw": "{{authUrl}}/oauth/token",
+              "host": ["{{authUrl}}"],
+              "path": ["oauth", "token"]
+            }
+          }
+        },
+        {
+          "name": "3.11 OAuth 2.0 Protected Resource (/accounts)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Access granted with accounts:read scope', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{oauthUserToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{authUrl}}/oauth/resource/accounts",
+              "host": ["{{authUrl}}"],
+              "path": ["oauth", "resource", "accounts"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Cryptography API (:3002)",
+      "item": [
+        {
+          "name": "4.1 Symmetric Encrypt PII (AES-256-GCM)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns AES-256-GCM iv, authTag, ciphertext', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const d = pm.response.json();",
+                  "    pm.environment.set('encIv', d.iv);",
+                  "    pm.environment.set('encTag', d.authTag);",
+                  "    pm.environment.set('encCiphertext', d.ciphertext);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sensitiveField\": \"PAN:ABCDE1234F\"\n}"
+            },
+            "url": {
+              "raw": "{{cryptoUrl}}/crypto/symmetric/encrypt",
+              "host": ["{{cryptoUrl}}"],
+              "path": ["crypto", "symmetric", "encrypt"]
+            }
+          }
+        },
+        {
+          "name": "4.2 Symmetric Decrypt PII",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Decrypts back to original PAN', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().plaintext).to.eql('PAN:ABCDE1234F');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"iv\": \"{{encIv}}\",\n  \"authTag\": \"{{encTag}}\",\n  \"ciphertext\": \"{{encCiphertext}}\"\n}"
+            },
+            "url": {
+              "raw": "{{cryptoUrl}}/crypto/symmetric/decrypt",
+              "host": ["{{cryptoUrl}}"],
+              "path": ["crypto", "symmetric", "decrypt"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Negative: Tampered AuthTag Fails Decryption (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rejects tampered ciphertext/tag', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"iv\": \"{{encIv}}\",\n  \"authTag\": \"AAAAAAAAAAAAAAAAAAAAAA==\",\n  \"ciphertext\": \"{{encCiphertext}}\"\n}"
+            },
+            "url": {
+              "raw": "{{cryptoUrl}}/crypto/symmetric/decrypt",
+              "host": ["{{cryptoUrl}}"],
+              "path": ["crypto", "symmetric", "decrypt"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Two-Way SSL (mTLS) (:8443 - Requires Client Cert in Postman)",
+      "item": [
+        {
+          "name": "5.1 mTLS WhoAmI (Configure client.crt/key in Postman Settings -> Certificates)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('2-Way SSL handshake succeeded', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().clientCertificate.subjectCN).to.eql('partner-tpp-01');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mtlsUrl}}/api/mtls/whoami",
+              "host": ["{{mtlsUrl}}"],
+              "path": ["api", "mtls", "whoami"]
+            },
+            "description": "Before sending: In Postman Settings -> Certificates, add CA Certificate (demos/07-mtls-and-signing/certs/ca.crt) and Client Certificate for host localhost:8443 (client.crt + client.key)."
+          }
+        }
+      ]
+    }
+  ]
+}
