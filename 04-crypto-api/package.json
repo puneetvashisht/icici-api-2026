@@ -1,0 +1,15 @@
+{
+  "name": "icici-crypto-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Module 6 Express Cryptography API Demo (Hashing, AES-256-GCM, RSA Hybrid Encryption, HMAC)",
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node crypto-client.js",
+    "test": "node --test test/crypto.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "helmet": "^8.0.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "icici-auth-security-examples",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Module 5 & 6 Express AuthN/AuthZ Examples adapted from rest-api-dec-2026/day-2 (BOLA, RBAC, Basic Auth, API Keys, JWT + Refresh Rotation, OAuth2 PKCE & Client Credentials)",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/auth-security.test.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

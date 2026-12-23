@@ -1,0 +1,15 @@
+{
+  "name": "icici-polyglot-microservices-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Module 2 & 3 Demo: Service Discovery, Cloud Config, API Gateway, Service-to-Service Calls, and NodeJS + Spring Cloud Polyglot Integration",
+  "scripts": {
+    "start:all": "node src/run-all.js",
+    "start:eureka-bridge": "node src/spring-cloud-node-bridge.js",
+    "test": "node --test test/polyglot.test.js"
+  },
+  "dependencies": {
+    "eureka-js-client": "^4.5.0",
+    "express": "^4.21.2"
+  }
+}
