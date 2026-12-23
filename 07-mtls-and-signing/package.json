@@ -1,0 +1,16 @@
+{
+  "name": "icici-mtls-and-signing-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Module 3 Demo: Two-Way SSL (mTLS) Handshaking + Digital Signing of JSON (Detached JWS) and XML (XMLDSig) Requests in Express",
+  "scripts": {
+    "certs": "node generate-certs.js",
+    "start": "node src/mtls-server.js",
+    "demo": "node src/mtls-client.js",
+    "test": "node --test test/mtls-signing.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "node-forge": "^1.4.5"
+  }
+}
